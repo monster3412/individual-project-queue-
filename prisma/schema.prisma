@@ -1,0 +1,148 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum PropertyType {
+  APARTMENT
+  HOUSE
+  ROOM
+  STUDIO
+  COTTAGE
+}
+
+enum BookingStatus {
+  PENDING
+  AWAITING_PAYMENT
+  PAID
+  CANCELLED
+  FAILED
+  COMPLETED
+}
+
+enum PaymentProvider {
+  NONE
+  YOOKASSA
+  PAYPAL
+  TILDA
+}
+
+// Models
+model Property {
+  id                   String           @id @default(cuid())
+  slug                 String           @unique
+  title                String
+  description          String
+  city                 String
+  district             String?
+  address              String?
+  latitude             Float?
+  longitude            Float?
+  type                 PropertyType
+  maxGuests            Int
+  pricePerNightMinor   Int              // Amount in minor units (e.g., kopeks)
+  currency             String           @default("RUB")
+  cleaningFeeMinor     Int              @default(0)
+  rules                String?
+  checkInTime          String?
+  checkOutTime         String?
+  whatsapp             String?
+  telegram             String?
+  viber                String?
+  externalCalendarUrls Json?
+  googleCalendarId     String?
+  isActive             Boolean          @default(true)
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  images     PropertyImage[]
+  amenities  PropertyAmenity[]
+  bookings   Booking[]
+  reviews    Review[]
+}
+
+model PropertyImage {
+  id         String   @id @default(cuid())
+  propertyId String
+  url        String
+  alt        String?
+  sortOrder  Int      @default(0)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, sortOrder])
+}
+
+model Amenity {
+  id         String            @id @default(cuid())
+  name       String
+  icon       String?
+  properties PropertyAmenity[]
+}
+
+model PropertyAmenity {
+  propertyId String
+  amenityId  String
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  amenity  Amenity  @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@id([propertyId, amenityId])
+}
+
+model Booking {
+  id                     String         @id @default(cuid())
+  propertyId             String
+  startDate              DateTime
+  endDate                DateTime
+  guestsCount            Int
+  guestName              String
+  guestEmail             String
+  guestPhone             String?
+  comment                String?
+  totalPriceMinor        Int
+  currency               String         @default("RUB")
+  status                 BookingStatus  @default(PENDING)
+  paymentProvider        PaymentProvider @default(NONE)
+  paymentExternalId      String?
+  googleCalendarEventId  String?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, startDate, endDate])
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  propertyId String
+  authorName String
+  rating     Int
+  text       String?
+  approved   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, createdAt])
+}
+
+model SupportRequest {
+  id             String   @id @default(cuid())
+  email          String
+  subject        String
+  message        String
+  attachmentUrls Json?
+  status         String   @default("new")
+  createdAt      DateTime @default(now())
+}
